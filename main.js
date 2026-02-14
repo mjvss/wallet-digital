@@ -1,27 +1,48 @@
 /* ================================================================
    CONFIGURACIÓN GLOBAL
    ================================================================ */
-/* FUNCIÓN PARA GUARDAR EL SALDO INICIAL EN LOCALSTORAGE SI NO EXISTE (60000) */
-let saldo = localStorage.getItem('miSaldo') ? parseFloat(localStorage.getItem('miSaldo')) : 60000;
-localStorage.setItem('miSaldo', saldo);
+/* FUNCIÓN PARA LEER SALDO. POR DEFECTO, SI NO HAY NADA GUARDADO, SE INICIA EN 60000.
+(Esto solo con fines de demostración del ejercicio) */
+let saldoGuardado = localStorage.getItem('miSaldo');
+var saldo = 60000;
 
-/* A: FUNCIÓN REUTILIZABLE PARA MOSTRAR ALERTAS TIPO SUCCESS O DANGER EN BOOTSTRAP */
+if (saldoGuardado !== null && !isNaN(saldoGuardado)) {
+  saldo = parseFloat(saldoGuardado);
+} else {
+  // Si es la primera vez, guardamos el base
+  localStorage.setItem('miSaldo', saldo);
+}
+
+// Función para actualizar el texto del saldo en cualquier HTML que lo tenga
+function actualizarVistaSaldo() {
+  // Si existe el elemento saldo-cuenta (Menú)
+  if ($('#saldo-cuenta').length) {
+    $('#saldo-cuenta').text('$' + saldo);
+  }
+  // Si existe el elemento saldoDisplay (Depósito)
+  if ($('#saldoDisplay').length) {
+    $('#saldoDisplay').text('$' + saldo);
+  }
+}
+
+$(document).ready(function () {
+  // Apenas carga CUALQUIER página, actualizamos el saldo visual
+  actualizarVistaSaldo();
+});
+
+/* MOSTRAR ALERTAS TIPO SUCCESS O DANGER EN BOOTSTRAP */
 function mostrarAlerta(mensaje, tipo) {
   var alerta = $('#alerta-general');
 
-  // Resetear clases para asegurar que el color sea correcto
+  // Limpiamos clases previas y ponemos la nueva (success o danger)
   alerta.removeClass('alert-success alert-danger');
-
-  // Agregar la clase sucess o danger según el tipo
   alerta.addClass('alert-' + tipo);
 
-  // Cambiar el texto
+  // Ponemos el mensaje y mostramos
   alerta.text(mensaje);
-
-  // Mostrar la alerta con jQuery
   alerta.show();
 
-  // Ocultar automáticamente después de 3 segundos (Opcional pero recomendado)
+  // Ocultar después de 3 segundos
   setTimeout(function () {
     alerta.hide();
   }, 3000);
@@ -30,8 +51,11 @@ function mostrarAlerta(mensaje, tipo) {
 /* ================================================================
    LOGIN.HTML
    ================================================================ */
+
 // Esperamos a que el DOM esté listo para asegurarnos de que los elementos existen antes de manipularlos
 $(document).ready(function () {
+  actualizarVistaSaldo();
+
   $('#loginForm').submit(function (event) {
     event.preventDefault();
     var email = $('#email').val();
@@ -51,6 +75,7 @@ $(document).ready(function () {
    ================================================================ */
 
 // BOTONES
+actualizarVistaSaldo();
 const btnDepositar = document.getElementById('btn-depositar');
 const btnEnviar = document.getElementById('btn-enviar');
 const btnMovimientos = document.getElementById('btn-movimientos');
@@ -61,12 +86,6 @@ const displaySaldo = document.getElementById('saldo-cuenta');
 // MOSTRAR EL SALDO ACTUAL EN LA PANTALLA (Si el elemento existe)
 if (displaySaldo) {
   displaySaldo.innerText = `$${saldo}`;
-}
-
-// FUNCION DE NAVEGACIÓN REUTILIZABLE
-function navegar(nombrePantalla, rutaArchivo) {
-  alert(`Redirigiendo a: ${nombrePantalla}`);
-  window.location.href = rutaArchivo;
 }
 
 // AGREGAR EVENTOS A LOS BOTONES (Con verificación de existencia para evitar errores si el elemento no está presente)
@@ -89,57 +108,39 @@ if (btnMovimientos) {
   });
 }
 
+// Navegación simple usada por los botones del menú
+function navegar(titulo, url) {
+  // `titulo` se deja por compatibilidad; navegamos a la ruta indicada
+  window.location.href = url;
+}
+
 /* ================================================================
    DEPOSIT.HTML
    ================================================================ */
 
-// FUNCION JQUERY PARA ACTUALIZAR EL SALDO EN PANTALLA
-$(document).ready(function () {
-  function updateBalance() {
-    $('#saldoDisplay').text(saldo.toFixed(2));
+// Usamos .submit() para que funcione con Enter
+$('#depositForm').submit(function (event) {
+  event.preventDefault();
+
+  var inputMonto = $('#amountInput').val();
+  var monto = parseFloat(inputMonto);
+
+  if (monto > 0) {
+    // Lógica Matemática
+    saldo = saldo + monto;
+
+    // Persistencia (Guardar)
+    localStorage.setItem('miSaldo', saldo);
+
+    // Actualizar vista inmediatamente
+    actualizarVistaSaldo();
+
+    // Limpiar input y mostrar éxito
+    $('#amountInput').val('');
+    mostrarAlerta('Has depositado $' + monto + ' exitosamente.', 'success');
+  } else {
+    mostrarAlerta('Debes ingresar un monto válido.', 'danger');
   }
-
-  // Llamamos a esta función al cargar la página para mostrar el saldo actual
-  updateBalance();
-
-  // EVENTO DEL BOTÓN DEPOSITAR
-  $(document).ready(function () {
-    function updateBalance() {
-      $('#saldoDisplay').text(saldo.toFixed(2));
-    }
-
-    updateBalance();
-    $('#depositBtn').click(function () {
-      var amount = parseFloat($('#amountInput').val());
-
-      // Validamos que el monto sea un número positivo
-      if (!isNaN(amount) && amount > 0) {
-        // Unimos: "Texto" + variable + "Texto"
-        mostrarAlerta('Has depositado $' + amount + ' exitosamente. Redirigiendo...', 'success');
-
-        // Redirigir después de 2 segundos
-        setTimeout(function () {
-          window.location.href = 'menu.html';
-        }, 2000);
-      } else {
-        // Caso de error
-        mostrarAlerta('Monto inválido. Por favor ingrese un número positivo.', 'danger');
-      }
-    });
-  });
-
-  // EVENTO DEL BOTÓN RETIRAR
-  $('#withdrawBtn').click(function () {
-    var amount = parseFloat($('#amountInput').val());
-    if (!isNaN(amount) && amount > 0 && amount <= saldo) {
-      saldo -= amount;
-      updateBalance();
-      $('#amountInput').val('');
-      mostrarAlerta('Retiro exitoso!', 'success');
-    } else {
-      mostrarAlerta('Cantidad no válida. Ingrese un número válido dentro de su saldo.', 'danger');
-    }
-  });
 });
 
 /* ================================================================
@@ -153,79 +154,65 @@ $('#btnNuevoContacto').click(function () {
 
 // GUARDAR NUEVO CONTACTO SIMULADO
 $('#btnGuardarContacto').click(function () {
-  const nombre = $('#nuevoNombre').val();
-  if (nombre.trim() !== '') {
-    mostrarAlerta(`Contacto "${nombre}" agregado correctamente.`, 'success');
+  var nombre = $('#nuevoNombre').val();
+  if (nombre !== '') {
+    mostrarAlerta('Contacto ' + nombre + ' agregado.', 'success');
+    $('#nuevoNombre').val(''); // Limpiar
     $('#formNuevoContacto').hide();
-    $('#nuevoNombre').val(''); // Limpiar campo
   } else {
-    mostrarAlerta('El nombre es obligatorio.', 'danger');
+    mostrarAlerta('El nombre es obligatorio', 'danger');
   }
 });
 
-// JQUERY PARA FILTRAR CONTACTOS
-$(document).ready(function () {
-  $('#searchContact').on('keyup', function () {
-    var value = $(this).val().toLowerCase();
-    $('#contact-list li').filter(function () {
-      $(this).toggle($(this).text().toLowerCase().indexOf(value) > -1);
-    });
+// BUSCADOR DE CONTACTOS CON JQUERY
+$('#searchContact').on('keyup', function () {
+  var valor = $(this).val().toLowerCase();
+
+  $('#contact-list li').filter(function () {
+    // indexOf devuelve -1 si no encuentra el texto
+    var textoLinea = $(this).text().toLowerCase();
+    var coincide = textoLinea.indexOf(valor) > -1;
+
+    // toggle(true) muestra, toggle(false) oculta
+    $(this).toggle(coincide);
   });
 });
 
 // JQUERY PARA SELECCIONAR CONTACTO Y MOSTRAR BOTÓN DE ENVIAR DINERO
-$(document).ready(function () {
-  // Al hacer click en un contacto
-  $('#contact-list li').on('click', function () {
-    // A. Gestionar estilo visual
-    $('#contact-list li').removeClass('seleccionado'); // Desmarcar todos
-    $(this).addClass('seleccionado'); // Marcar el clickeado
-
-    // Mostrar el botón de enviar
-    $('#sendMoneyBtn').show();
-
-    // Log para verificar
-    console.log('Seleccionaste a: ' + $(this).text().trim());
-  });
+// Seleccionar Contacto
+$('#contact-list li').click(function () {
+  // Quitamos clase a todos, ponemos al clickeado
+  $('#contact-list li').removeClass('seleccionado');
+  $(this).addClass('seleccionado');
+  // Mostramos el botón de enviar
+  $('#sendMoneyBtn').show();
 });
 
 // ENVIAR DINERO A CONTACTO SELECCIONADO CON VALIDACIONES
 
 $('#sendMoneyBtn').click(function () {
   // Verificar que hay alguien seleccionado
-  var contactoSeleccionado = $('.seleccionado').find('.contact-name').text();
-  if (!contactoSeleccionado) {
+  var contacto = $('.seleccionado').find('.contact-name').text();
+  if (!contacto) {
     mostrarAlerta('Por favor selecciona un contacto primero.', 'danger');
     return;
   }
 
-  // Pedir monto
-  let montoTexto = prompt(`¿Cuánto dinero deseas enviar a ${contactoSeleccionado}?`);
+  // Solicitar monto a enviar
+  var montoStr = prompt('¿Cuánto deseas enviar a ' + contacto + '?');
+  var monto = parseFloat(montoStr);
 
-  // Si el usuario cancela el prompt, montoTexto es null
-  if (montoTexto === null) return;
-  let monto = parseFloat(montoTexto);
-
-  // Validaciones
-  if (isNaN(monto) || monto <= 0) {
+  if (monto > 0 && monto <= saldo) {
+    saldo = saldo - monto;
+    localStorage.setItem('miSaldo', saldo);
+    actualizarVistaSaldo();
+    alert('Transferencia exitosa. Nuevo saldo: $' + saldo);
+    window.location.href = 'menu.html';
+  } else if (monto > saldo) {
+    mostrarAlerta('Fondos insuficientes.', 'danger');
+  } else {
     mostrarAlerta('Monto inválido.', 'danger');
-    return;
   }
-
-  if (monto > saldo) {
-    mostrarAlerta(`Fondos insuficientes. Solo tienes $${saldo}`, 'danger');
-    return;
-  }
-
-  // Proceso exitoso
-  saldo -= monto;
-  localStorage.setItem('miSaldo', saldo); // GUARDAR EL NUEVO SALDO
-
-  // Mostrar mensaje de éxito
-  mostrarAlerta(`Transferencia de $${monto} a ${contactoSeleccionado} exitosa.`, 'success');
-
-  // Actualizar saldo visualmente si existe el elemento en esta pantalla
-  if (typeof updateBalance === 'function') updateBalance();
 });
 
 /* ================================================================
@@ -233,7 +220,7 @@ $('#sendMoneyBtn').click(function () {
    ================================================================ */
 
 // ARRAY DE DATOS (BBDD FICTICIA)
-const movimientos = [
+var movimientos = [
   { id: 1, nombre: 'Arriendo', monto: 400000, tipo: 'gasto', fecha: '2024-02-01' },
   { id: 2, nombre: 'Luz', monto: 100000, tipo: 'gasto', fecha: '2024-02-05' },
   { id: 3, nombre: 'Supermercado', monto: 100000, tipo: 'gasto', fecha: '2024-02-10' },
@@ -247,49 +234,43 @@ const movimientos = [
   },
 ];
 
-$(document).ready(function () {
-  // Solo ejecutamos esto si existe la lista en la pantalla actual
-  if ($('#lista-movimientos').length > 0) {
-    // FUNCIÓN PARA MOSTRAR MOVIMIENTOS
-    function cargarMovimientos(filtro) {
-      // Limpiar la lista actual para no duplicar
-      $('#lista-movimientos').empty();
-      // Recorrer el array
-      movimientos.forEach(function (mov) {
-        // Si el filtro es "todos" O coincide con el tipo
-        if (filtro === 'todos' || mov.tipo === filtro) {
-          // Verde para ingresos, Rojo para gastos
-          let claseColor = mov.tipo === 'ingreso' ? 'text-success' : 'text-danger';
-          let signo = mov.tipo === 'ingreso' ? '+' : '-';
+// MOSTRAR LISTA DE MOVIMIENTOS CON FILTRO
+function pintarMovimientos(filtro) {
+  var lista = $('#lista-movimientos');
+  if (lista.length === 0) return;
+  lista.empty();
 
-          // Crear el HTML del item
-          // Usamos "Template Strings" (las comillas invertidas ` `) para hacerlo fácil
-          let htmlItem = `
-                        <li class="list-group-item d-flex justify-content-between align-items-center">
-                            <div>
-                                <strong>${mov.nombre}</strong><br>
-                                <small class="text-muted">${mov.fecha}</small>
-                            </div>
-                            <span class="font-weight-bold ${claseColor}">
-                                ${signo} $${mov.monto}
-                            </span>
-                        </li>
-                    `;
-          // Insertarlo en el HTML
-          $('#lista-movimientos').append(htmlItem);
-        }
-      });
+  // Recorrer array
+  movimientos.forEach(function (mov) {
+    if (filtro === 'todos' || mov.tipo === filtro) {
+      // Definir colores y signos
+      var color = mov.tipo === 'ingreso' ? 'text-success' : 'text-danger';
+      var signo = mov.tipo === 'ingreso' ? '+' : '-';
+
+      // Crear HTML con concatenación
+      var html =
+        '<li class="list-group-item d-flex justify-content-between align-items-center">' +
+        '<span>' +
+        mov.nombre +
+        '</span>' +
+        '<span class="font-weight-bold ' +
+        color +
+        '">' +
+        signo +
+        ' $' +
+        mov.monto +
+        '</span>' +
+        '</li>';
+      lista.append(html);
     }
+  });
+}
 
-    // CARGA INICIAL
-    // Al entrar a la página, cargamos "todos"
-    cargarMovimientos('todos');
+// Inicializar lista si estamos en transactions.html
+pintarMovimientos('todos');
 
-    // EVENTO DE FILTRO
-    // Cuando el usuario cambia el select, recargamos la lista
-    $('#filtro-tipo').change(function () {
-      var valorSeleccionado = $(this).val(); // 'todos', 'ingreso' o 'gasto'
-      cargarMovimientos(valorSeleccionado);
-    });
-  }
+// Evento cambio de filtro
+$('#filtro-tipo').change(function () {
+  var seleccion = $(this).val();
+  pintarMovimientos(seleccion);
 });
